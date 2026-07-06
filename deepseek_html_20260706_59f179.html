@@ -1,0 +1,1654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clinical Dashboard | Query List + Manual Rate</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flag-icons@6.6.0/css/flag-icons.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; color: #1e293b; padding: 20px 28px; }
+        .dashboard-container { max-width: 1600px; margin: 0 auto; }
+        .upload-bar { background: white; border-radius: 20px; padding: 12px 20px; margin-bottom: 24px; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; border: 1px solid #e2e8f0; }
+        .upload-group { background: #f8fafc; border-radius: 16px; padding: 6px 14px; border-left: 3px solid; min-width: 180px; }
+        .upload-group h4 { font-size: 0.7rem; margin-bottom: 4px; display: flex; align-items: center; gap: 5px; }
+        .file-label-sm { background: #2563eb; color: white; padding: 3px 12px; border-radius: 30px; font-size: 0.65rem; cursor: pointer; display: inline-block; }
+        .file-info { font-size: 0.6rem; color: #475569; margin-top: 4px; }
+        .reset-all-btn, .reset-view-btn { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 5px 16px; border-radius: 30px; cursor: pointer; font-size: 0.7rem; font-weight: 500; }
+        .download-btn { background: #10b981; color: white; border: none; padding: 5px 16px; border-radius: 30px; cursor: pointer; font-size: 0.7rem; display: flex; align-items: center; gap: 6px; }
+        .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+        @media (max-width: 1200px) { .kpi-row { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 700px) { .kpi-row { grid-template-columns: 1fr; } }
+        .kpi-card { background: white; border-radius: 20px; padding: 10px 12px; border: 1px solid #e9edf2; box-shadow: 0 2px 8px rgba(0,0,0,0.04); display: flex; flex-direction: column; height: 290px; transition: all 0.2s; overflow: hidden; }
+        .kpi-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
+        .kpi-title { font-size: 0.7rem; font-weight: 700; color: #334155; margin-bottom: 2px; display: flex; align-items: center; justify-content: space-between; gap: 6px; letter-spacing: 0.3px; border-bottom: 2px solid #f1f5f9; padding-bottom: 3px; flex-shrink: 0; }
+        .kpi-title .left-title { display: flex; align-items: center; gap: 6px; }
+        .kpi-title .title-stats { display: flex; gap: 12px; font-size: 0.65rem; font-weight: 600; color: #475569; }
+        .kpi-title .title-stats .ts-item { display: flex; align-items: center; gap: 3px; }
+        .kpi-title .title-stats .ts-item .ts-num { font-weight: 700; color: #1e293b; }
+        .kpi-title .title-stats .ts-item .ts-num.highlight-red { color: #dc2626; }
+        .kpi-title .title-stats .ts-item .ts-num.highlight-orange { color: #f59e0b; }
+        .kpi-title i { font-size: 0.8rem; }
+        .gauge-wrapper { display: flex; justify-content: center; align-items: center; flex-shrink: 0; padding: 0px 0; width: 100%; }
+        .gauge-container { display: flex; justify-content: center; align-items: center; width: 100%; }
+        .gauge-svg { width: 100%; max-width: 160px; height: auto; display: block; margin: 0 auto; }
+        .gauge-value-central { font-size: 19px; font-weight: 800; fill: #1e293b; text-anchor: middle; dominant-baseline: middle; }
+        .gauge-label-central { font-size: 9px; fill: #64748b; text-anchor: middle; dominant-baseline: hanging; }
+        .card-two-col { display: flex; align-items: center; gap: 4px; flex: 1; min-height: 0; padding: 0px 0; }
+        .card-two-col .left { flex: 0 0 42%; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 0px; }
+        .card-two-col .right { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0px 4px; }
+        .pie-wrapper { position: relative; width: 150px; height: 150px; flex-shrink: 0; }
+        .pie-wrapper svg { width: 100%; height: 100%; }
+        .pie-center-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; line-height: 1.05; }
+        .pie-center-text .main-num { font-size: 24px; font-weight: 900; color: #1e293b; display: block; line-height: 1.05; }
+        .pie-center-text .main-label { font-size: 10px; font-weight: 600; color: #1e293b; display: block; line-height: 1.1; margin-top: 2px; }
+        .pie-legend { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 3px 12px; font-size: 0.6rem; padding: 2px 0; width: 100%; }
+        .pie-legend-item { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+        .pie-legend-color { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+        .pie-legend-value { font-weight: 700; margin-left: 2px; min-width: 18px; text-align: right; font-size: 0.7rem; }
+        .flex-row { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 100%; }
+        .query-two-col { display: flex; gap: 8px; flex: 1; min-height: 0; padding: 0px 0; align-items: center; }
+        .query-two-col .query-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; height: 100%; }
+        .query-two-col .query-col .pie-wrapper { width: 130px; height: 130px; }
+        .query-two-col .query-col .pie-legend { font-size: 0.55rem; gap: 2px 8px; }
+        .query-two-col .query-col .pie-legend-item { gap: 3px; }
+        .query-two-col .query-col .pie-legend-color { width: 8px; height: 8px; }
+        .query-two-col .query-col .pie-legend-value { font-size: 0.65rem; margin-left: 2px; min-width: 16px; }
+        .query-col-title { font-size: 0.55rem; font-weight: 600; margin-bottom: 1px; display: flex; align-items: center; gap: 3px; width: 100%; justify-content: center; flex-shrink: 0; }
+        .high-risk { color: #dc2626; }
+        .text-muted { color: #94a3b8; }
+        .data-table th { cursor: pointer; user-select: none; white-space: nowrap; position: relative; }
+        .data-table th:hover { background-color: #e5e7eb; }
+        .data-table th .sort-icon { margin-left: 4px; font-size: 0.6rem; color: #94a3b8; }
+        .data-table th .sort-icon.active { color: #1e293b; }
+        .data-table th .sort-icon.desc { transform: rotate(180deg); }
+        .hierarchy-bar { background: white; border-radius: 18px; padding: 10px 20px; margin-bottom: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border: 1px solid #eef2f8; }
+        .bread-item { background: #f1f5f9; padding: 4px 12px; border-radius: 30px; cursor: pointer; font-size: 0.75rem; font-weight: 500; }
+        .bread-item.active { background: #1e3a8a; color: white; }
+        .bread-separator { color: #94a3b8; font-size: 0.7rem; }
+        .section-card { background: white; border-radius: 20px; border: 1px solid #eef2f8; overflow-x: auto; margin-bottom: 28px; }
+        .section-header { padding: 12px 20px; background: #fefefe; border-bottom: 1px solid #eef2f8; font-weight: 600; font-size: 0.8rem; display: flex; justify-content: space-between; align-items: center; }
+        .data-table { width: 100%; border-collapse: collapse; font-size: 0.7rem; min-width: 1400px; }
+        .data-table th { text-align: left; padding: 10px 10px; background: #f9fafb; font-weight: 600; font-size: 0.7rem; border-bottom: 1px solid #e2e8f0; }
+        .data-table td { padding: 8px 10px; border-bottom: 1px solid #f0f2f5; vertical-align: middle; }
+        .drill-btn { background: #eef2ff; border: none; padding: 3px 12px; border-radius: 30px; font-size: 0.65rem; cursor: pointer; font-weight: 500; transition: 0.2s; }
+        .drill-btn:hover { background: #cbdffc; }
+        .days-badge { display: inline-block; padding: 2px 8px; border-radius: 30px; font-size: 0.65rem; font-weight: 600; }
+        .days-low { background: #d1fae5; color: #047857; }
+        .days-mid { background: #fef3c7; color: #b45309; }
+        .days-high { background: #fee2e2; color: #b91c1c; font-weight: 700; }
+        .cell-highlight-red { background-color: #fee2e2; font-weight: 600; color: #b91c1c; }
+        .cell-highlight-yellow { background-color: #fef3c7; font-weight: 600; color: #b45309; }
+        .cell-highlight-green { background-color: #d1fae5; font-weight: 600; color: #047857; }
+        .qr-red { background-color: #fee2e2; font-weight: 700; color: #b91c1c; }
+        .qr-yellow { background-color: #fef3c7; font-weight: 700; color: #b45309; }
+        .qr-green { background-color: #d1fae5; font-weight: 700; color: #047857; }
+        .risk-high { background-color: #fee2e2; font-weight: 700; color: #b91c1c; }
+        .risk-medium { background-color: #fef3c7; font-weight: 700; color: #b45309; }
+        .risk-low { background-color: #d1fae5; font-weight: 700; color: #047857; }
+        .country-flag { display: inline-flex; align-items: center; gap: 6px; }
+        .fi { display: inline-block; width: 1.1rem; height: 0.8rem; border-radius: 2px; box-shadow: 0 0 1px rgba(0,0,0,0.2); vertical-align: middle; }
+        .detail-panel { display: none; }
+        .footer-note { font-size: 0.65rem; text-align: center; margin-top: 16px; color: #6c757d; }
+    </style>
+</head>
+<body>
+<div class="dashboard-container">
+    <div class="upload-bar">
+        <div class="upload-group" style="border-left-color:#3b82f6;"><h4><i class="fas fa-clipboard-list"></i> Page Status Report</h4><input type="file" id="pageStatusUpload" accept=".csv,.xlsx,.xls" style="display:none;"><label for="pageStatusUpload" class="file-label-sm">Upload</label><div id="pageStatusFileInfo" class="file-info">Not uploaded</div></div>
+        <div class="upload-group" style="border-left-color:#dc2626;"><h4><i class="fas fa-file-excel"></i> Missing Page Report</h4><input type="file" id="missingUpload" accept=".csv,.xlsx,.xls" style="display:none;"><label for="missingUpload" class="file-label-sm">Upload</label><div id="missingFileInfo" class="file-info">Not uploaded</div></div>
+        <div class="upload-group" style="border-left-color:#f59e0b;"><h4><i class="fas fa-question-circle"></i> Query List</h4><input type="file" id="queryUpload" accept=".csv,.xlsx,.xls" style="display:none;"><label for="queryUpload" class="file-label-sm">Upload</label><div id="queryFileInfo" class="file-info">Not uploaded</div></div>
+        <button id="resetAllDataBtn" class="reset-all-btn"><i class="fas fa-refresh"></i> Reset</button>
+        <button id="downloadReportBtn" class="download-btn"><i class="fas fa-download"></i> Export</button>
+    </div>
+
+    <div class="kpi-row" id="studyKPIs"></div>
+    <div class="hierarchy-bar"><div class="level-breadcrumb" id="breadcrumbNav"><span class="bread-item active" data-level="study">📊 Study Level</span></div><button class="reset-view-btn" id="resetViewBtn"><i class="fas fa-home"></i> Reset</button></div>
+
+    <div class="section-card" id="mainSection">
+        <div class="section-header"><span><i class="fas fa-table-list"></i> <span id="tableTitle">Country Summary</span></span><span style="font-size:0.65rem;">Click column header to sort</span></div>
+        <div style="overflow-x: auto;">
+            <table class="data-table" id="dataTable">
+                <thead id="tableHeader"></thead>
+                <tbody id="tableBody"><tr><td colspan="15">Please upload required files...</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+    <div id="detailPanel" class="detail-panel section-card"><div class="section-header"><span><i class="fas fa-info-circle"></i> Subject Detail</span><button id="closeDetailBtn" style="background:#eef2ff;padding:4px 12px;border-radius:30px;">Close</button></div><div id="detailContent" style="padding: 16px;"></div></div>
+    <div class="footer-note"><i class="fas fa-chart-line"></i> Target Enrollment: 480. Risk Score = Entry Rate Color × SDV Rate Color × Query Rate Color (Green=1, Yellow=2, Red=3). Risk Level: &gt;9 High, 4-9 Medium, &lt;4 Low.</div>
+</div>
+
+<script>
+    var masterData = { missingPages: [], queries: [], manualField: [], manualForm: [], manualCountry: [], manualSite: [], pageStatusRows: [], loglineSDVRows: [], countrySummary: [], siteSummary: [], subjectSummary: [] };
+    var currentDisplayData = { study: {}, countries: [], sites: [], subjects: [] };
+    var currentLevel = "study";
+    var selectedCountryId = null;
+    var selectedSiteId = null;
+    var TARGET_ENROLLMENT = 480;
+    
+    var sortState = { column: 'enrolledCount', order: 'desc' };
+    var siteSortState = { column: 'enrolledCount', order: 'desc' };
+    var subjectSortState = { column: 'dataEntryRate', order: 'desc' };
+
+    function safeParseFloat(val) {
+        if (val === null || val === undefined || val === "") return NaN;
+        if (typeof val === 'number') return val;
+        if (typeof val === 'string') {
+            var cleaned = val.trim().replace(/%/g, '').replace(/,/g, '');
+            return parseFloat(cleaned);
+        }
+        return parseFloat(val);
+    }
+
+    function findKey(obj, keywords) {
+        if (!obj) return null;
+        var keys = Object.keys(obj);
+        for (var i = 0; i < keys.length; i++) {
+            var key = keys[i];
+            var lowerKey = key.toLowerCase().trim();
+            for (var j = 0; j < keywords.length; j++) {
+                if (lowerKey.indexOf(keywords[j].toLowerCase()) !== -1) {
+                    return key;
+                }
+            }
+        }
+        return null;
+    }
+
+    var countryCodeMap = { 'China':'cn','United States':'us','US':'us','USA':'us','Japan':'jp','Turkey':'tr','TUR':'tr','CHN':'cn','USA':'us','JPN':'jp','TUR':'tr' };
+    function getCountryFlag(countryName) {
+        var code = countryCodeMap[countryName];
+        if (!code) {
+            var lower = countryName.toLowerCase();
+            if (lower === 'china' || lower === 'chn') code = 'cn';
+            else if (lower === 'united states' || lower === 'usa' || lower === 'us') code = 'us';
+            else if (lower === 'japan' || lower === 'jpn') code = 'jp';
+            else if (lower === 'turkey' || lower === 'tur') code = 'tr';
+            else code = 'un';
+        }
+        return '<span class="country-flag"><span class="fi fi-' + code + '"></span> ' + countryName + '</span>';
+    }
+
+    function normalizeCountry(c) { 
+        if(!c) return 'Unknown'; 
+        var map={'CHN':'China','China':'China','USA':'United States','US':'United States','JPN':'Japan','Japan':'Japan','TUR':'Turkey','Turkey':'Turkey'}; 
+        return map[c]||c; 
+    }
+    function getQueryStatusCategory(s) { 
+        var st = String(s || "").trim().toLowerCase(); 
+        if (st === "open" || st === "opened" || st === "new" || st === "pending") return "Open"; 
+        if (st === "answered" || st === "closed" || st === "resolved" || st === "done") return "Answered"; 
+        return "Other"; 
+    }
+    function calcSdvRate(sd, notSdv, reSdv) { var denom=sd+notSdv+reSdv; return denom===0?0:(sd/denom)*100; }
+    function getDaysClass(days) { if(days>60) return 'days-high'; if(days>30) return 'days-high'; if(days>=14) return 'days-mid'; return 'days-low'; }
+    
+    function getColorScore(rate, lowThreshold, midThreshold) {
+        if (rate <= lowThreshold) return 3;
+        if (rate <= midThreshold) return 2;
+        return 1;
+    }
+    
+    function getQueryColorScore(rate) {
+        if (rate < 2) return 1;
+        if (rate <= 5) return 2;
+        return 3;
+    }
+    
+    function getQueryRateColor(rate) {
+        if (rate < 2) return 'qr-green';
+        if (rate <= 5) return 'qr-yellow';
+        return 'qr-red';
+    }
+    
+    function getGaugeColorForQueryRate(p) { 
+        if (p < 2) return "#10b981"; 
+        if (p <= 5) return "#f59e0b"; 
+        return "#dc2626"; 
+    }
+    function getGaugeColor(p) { 
+        if (p <= 60) return "#dc2626"; 
+        if (p <= 80) return "#f59e0b"; 
+        return "#10b981"; 
+    }
+    
+    function getRiskLevel(score) {
+        if (score > 9) return { level: 'High', cssClass: 'risk-high' };
+        if (score >= 4) return { level: 'Medium', cssClass: 'risk-medium' };
+        return { level: 'Low', cssClass: 'risk-low' };
+    }
+    
+    function getDisplayStatusName(status) {
+        if (!status) return "Unknown";
+        var s = status.trim();
+        if (s === "Withdraw from study" || s === "Withdrawn from study") return "EOS";
+        if (s === "Withdraw from treatment" || s === "Withdrawn from treatment") return "EOT";
+        var lower = s.toLowerCase();
+        if (lower.indexOf('withdraw from study') !== -1 || lower.indexOf('withdrawn from study') !== -1) return "EOS";
+        if (lower.indexOf('withdraw from treatment') !== -1 || lower.indexOf('withdrawn from treatment') !== -1) return "EOT";
+        return s;
+    }
+    
+    function parseDate(dateStr) {
+        if (!dateStr || dateStr === "") return null;
+        if (typeof dateStr === 'number') {
+            var utcDays = dateStr - 25569;
+            var date = new Date(utcDays * 86400000);
+            if (!isNaN(date.getTime())) return date;
+        }
+        var d = new Date(dateStr);
+        if (!isNaN(d.getTime())) return d;
+        var parts = dateStr.match(/(\d+)[-\/](\d+)[-\/](\d+)/);
+        if (parts) {
+            var year, month, day;
+            if (parts[1].length === 4) { year = parseInt(parts[1]); month = parseInt(parts[2])-1; day = parseInt(parts[3]); }
+            else { year = parseInt(parts[3]); month = parseInt(parts[1])-1; day = parseInt(parts[2]); }
+            d = new Date(year, month, day);
+            if (!isNaN(d.getTime())) return d;
+        }
+        return null;
+    }
+    
+    function daysBetween(date1, date2) {
+        if (!date1 || !date2) return 0;
+        var diffTime = Math.abs(date2 - date1);
+        return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    }
+    
+    function renderSemiGauge(percent, title, label, useQueryRateColor) {
+        var r=52; var sw=11; var circ=Math.PI*r; var prog=Math.min(100,Math.max(0,percent))/100;
+        var dashOffset=circ*(1-prog);
+        var col;
+        if (useQueryRateColor) {
+            col = getGaugeColorForQueryRate(percent);
+        } else {
+            col = getGaugeColor(percent);
+        }
+        var labelText = label || '';
+        return '<div class="gauge-wrapper"><div class="gauge-container"><svg class="gauge-svg" viewBox="0 0 150 85" xmlns="http://www.w3.org/2000/svg">' +
+            '<path d="M 15,65 A 52,52 0 0,1 135,65" fill="none" stroke="#e2e8f0" stroke-width="' + sw + '" stroke-linecap="round"/>' +
+            '<path d="M 15,65 A 52,52 0 0,1 135,65" fill="none" stroke="' + col + '" stroke-width="' + sw + '" stroke-linecap="round" stroke-dasharray="' + circ + '" stroke-dashoffset="' + dashOffset + '" />' +
+            '<text x="75" y="52" class="gauge-value-central" font-size="19" font-weight="800">' + percent.toFixed(1) + '%</text>' +
+            '<text x="75" y="70" class="gauge-label-central" font-size="9">' + title + '</text>' +
+            (labelText ? '<text x="75" y="26" class="gauge-label-central" font-size="9" font-weight="600" fill="#1e293b">' + labelText + '</text>' : '') +
+        '</svg></div></div>';
+    }
+    
+    function renderPieChartWithLegend(data, colors, centerNum, centerLabel) {
+        var total = 0;
+        for (var i=0;i<data.length;i++) total += data[i].value;
+        if (total === 0) {
+            return '<div class="flex-row"><div class="pie-wrapper"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="#e2e8f0"/><text x="50" y="50" text-anchor="middle" dominant-baseline="middle" font-size="12" fill="#94a3b8">N/A</text></svg></div></div>';
+        }
+        var svg = '<svg viewBox="0 0 100 100">';
+        var startAngle = -90;
+        var cx = 50, cy = 50, r = 42;
+        for (var i=0;i<data.length;i++) {
+            var value = data[i].value;
+            if (value === 0) continue;
+            var percentage = value / total;
+            var endAngle = startAngle + percentage * 360;
+            var startRad = startAngle * Math.PI / 180;
+            var endRad = endAngle * Math.PI / 180;
+            var x1 = cx + r * Math.cos(startRad);
+            var y1 = cy + r * Math.sin(startRad);
+            var x2 = cx + r * Math.cos(endRad);
+            var y2 = cy + r * Math.sin(endRad);
+            var largeArc = percentage > 0.5 ? 1 : 0;
+            var path = 'M ' + cx + ' ' + cy + ' L ' + x1 + ' ' + y1 + ' A ' + r + ' ' + r + ' 0 ' + largeArc + ' 1 ' + x2 + ' ' + y2 + ' Z';
+            svg += '<path d="' + path + '" fill="' + colors[i] + '" stroke="white" stroke-width="1.5"/>';
+            startAngle = endAngle;
+        }
+        svg += '<circle cx="50" cy="50" r="24" fill="white" stroke="#e2e8f0" stroke-width="1.5"/>';
+        svg += '</svg>';
+        
+        var centerHtml = '';
+        if (centerNum !== undefined && centerNum !== null) {
+            var num = typeof centerNum === 'number' ? centerNum : parseInt(centerNum);
+            if (isNaN(num)) num = 0;
+            var label = centerLabel || '';
+            centerHtml = '<div class="pie-center-text">' +
+                '<span class="main-num">' + num + '</span>' +
+                '<span class="main-label">' + label + '</span>' +
+                '</div>';
+        }
+        
+        var legendHtml = '<div class="pie-legend">';
+        for (var i=0;i<data.length;i++) {
+            if (data[i].value === 0) continue;
+            var isHighRisk = (data[i].label === '>60d' || data[i].label === '>30d') && data[i].value > 0 ? 'high-risk' : '';
+            legendHtml += '<div class="pie-legend-item"><span class="pie-legend-color" style="background:' + colors[i] + ';"></span> ' + data[i].label + ' <span class="pie-legend-value ' + isHighRisk + '">' + data[i].value + '</span></div>';
+        }
+        legendHtml += '</div>';
+        return '<div class="flex-row"><div class="pie-wrapper">' + svg + centerHtml + '</div>' + legendHtml + '</div>';
+    }
+    
+    function getBucketCounts(daysArray) {
+        var lt7=0, seven14=0, fourteen30=0, thirty60=0, gt60=0;
+        for(var i=0;i<daysArray.length;i++){
+            var d=daysArray[i];
+            if(d<7) lt7++;
+            else if(d<14) seven14++;
+            else if(d<30) fourteen30++;
+            else if(d<=60) thirty60++;
+            else gt60++;
+        }
+        return { lt7: lt7, seven14: seven14, fourteen30: fourteen30, thirty60: thirty60, gt60: gt60 };
+    }
+    
+    function getSDVBucketCounts(daysArray) {
+        var lt14=0, fourteen30=0, thirty60=0, gt60=0;
+        for(var i=0;i<daysArray.length;i++){
+            var d=daysArray[i];
+            if(d<14) lt14++;
+            else if(d<30) fourteen30++;
+            else if(d<=60) thirty60++;
+            else gt60++;
+        }
+        return { lt14: lt14, fourteen30: fourteen30, thirty60: thirty60, gt60: gt60 };
+    }
+    
+    function readFileAsJSON(file, cb) {
+        if(!file) return;
+        var ext=file.name.split('.').pop().toLowerCase();
+        var reader=new FileReader();
+        reader.onload=function(e){
+            var rows=[];
+            if(ext==='csv'){
+                var txt=e.target.result;
+                var lines=txt.split(/\r?\n/);
+                var headers=lines[0].split(',').map(function(h){ return h.trim().replace(/^\uFEFF/,''); });
+                for(var i=1;i<lines.length;i++){ if(!lines[i].trim()) continue;
+                    var vals=lines[i].split(',').map(function(v){ return v.trim(); });
+                    var row={}; for(var j=0;j<headers.length;j++){ row[headers[j]]=vals[j]||""; }
+                    rows.push(row);
+                }
+            } else {
+                var data=new Uint8Array(e.target.result);
+                var wb=XLSX.read(data,{type:'array'});
+                var sheet=wb.Sheets[wb.SheetNames[0]];
+                rows=XLSX.utils.sheet_to_json(sheet,{defval:""});
+            }
+            cb(rows);
+        };
+        if(ext==='csv') reader.readAsText(file,'UTF-8');
+        else reader.readAsArrayBuffer(file);
+    }
+    
+    function readPageStatusExcel(file, cb) {
+        if(!file) return;
+        var reader=new FileReader();
+        reader.onload=function(e){
+            var data=new Uint8Array(e.target.result);
+            var wb=XLSX.read(data,{type:'array'});
+            var pageStatusRows = [];
+            var loglineSDVRows = [];
+            
+            for (var i=0;i<wb.SheetNames.length;i++) {
+                var name = wb.SheetNames[i];
+                if (name.toLowerCase().indexOf('page_status') !== -1 || name.toLowerCase().indexOf('page status') !== -1) {
+                    var sheet = wb.Sheets[name];
+                    pageStatusRows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+                }
+                if (name.toLowerCase().indexOf('logline') !== -1 && name.toLowerCase().indexOf('sdv') !== -1) {
+                    var sheet = wb.Sheets[name];
+                    loglineSDVRows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+                }
+            }
+            if (loglineSDVRows.length === 0) {
+                for (var i=0;i<wb.SheetNames.length;i++) {
+                    var name = wb.SheetNames[i];
+                    if (name.toLowerCase().indexOf('logline') !== -1) {
+                        var sheet = wb.Sheets[name];
+                        loglineSDVRows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+                        break;
+                    }
+                }
+            }
+            
+            var countrySummary = [], siteSummary = [], subjectSummary = [];
+            if(wb.Sheets['Country Summary']) countrySummary = XLSX.utils.sheet_to_json(wb.Sheets['Country Summary'],{defval:""});
+            if(wb.Sheets['Site Summary']) siteSummary = XLSX.utils.sheet_to_json(wb.Sheets['Site Summary'],{defval:""});
+            if(wb.Sheets['Subject Summary']) subjectSummary = XLSX.utils.sheet_to_json(wb.Sheets['Subject Summary'],{defval:""});
+            
+            cb({ pageStatusRows: pageStatusRows, loglineSDVRows: loglineSDVRows, countrySummary: countrySummary, siteSummary: siteSummary, subjectSummary: subjectSummary });
+        };
+        reader.readAsArrayBuffer(file);
+    }
+    
+    // 读取 Missing Page Report (新格式)
+    function readMissingPageExcel(file, cb) {
+        if(!file) return;
+        var reader=new FileReader();
+        reader.onload=function(e){
+            var data=new Uint8Array(e.target.result);
+            var wb=XLSX.read(data,{type:'array'});
+            var missingRows = [];
+            
+            // 查找 Missing Page Report sheet
+            for (var i=0;i<wb.SheetNames.length;i++) {
+                var name = wb.SheetNames[i];
+                // 匹配 sheet 名称
+                if (name.toLowerCase().indexOf('missing page') !== -1 || name.toLowerCase().indexOf('missing') !== -1) {
+                    var sheet = wb.Sheets[name];
+                    missingRows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+                    console.log('读取 Missing Page Report sheet:', name, '行数:', missingRows.length);
+                    if (missingRows.length > 0) {
+                        console.log('列名:', Object.keys(missingRows[0]));
+                        console.log('第一行数据:', missingRows[0]);
+                    }
+                    break;
+                }
+            }
+            
+            // 如果没找到，尝试用第一个sheet
+            if (missingRows.length === 0 && wb.SheetNames.length > 0) {
+                var sheet = wb.Sheets[wb.SheetNames[0]];
+                missingRows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+                console.log('使用第一个sheet作为Missing Page Report，行数:', missingRows.length);
+                if (missingRows.length > 0) {
+                    console.log('列名:', Object.keys(missingRows[0]));
+                    console.log('第一行数据:', missingRows[0]);
+                }
+            }
+            
+            cb(missingRows);
+        };
+        reader.readAsArrayBuffer(file);
+    }
+    
+    function readQueryExcel(file, cb) {
+        if(!file) return;
+        var reader=new FileReader();
+        reader.onload=function(e){
+            var data=new Uint8Array(e.target.result);
+            var wb=XLSX.read(data,{type:'array'});
+            
+            var queryRows = [];
+            var manualFieldRows = [];
+            var manualFormRows = [];
+            var manualCountryRows = [];
+            var manualSiteRows = [];
+            
+            console.log('=== 读取 Excel 文件 ===');
+            console.log('Sheet 数量:', wb.SheetNames.length);
+            console.log('Sheet 名称列表:', wb.SheetNames);
+            
+            for (var i=0;i<wb.SheetNames.length;i++) {
+                var name = wb.SheetNames[i];
+                var sheet = wb.Sheets[name];
+                var rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+                
+                console.log('  Sheet "' + name + '" 行数:', rows.length);
+                if (rows.length > 0) {
+                    console.log('    列名:', Object.keys(rows[0]));
+                    console.log('    第一行数据:', rows[0]);
+                }
+                
+                var lowerName = name.toLowerCase().trim();
+                
+                if (lowerName === 'query list' || lowerName.indexOf('query list') !== -1) {
+                    queryRows = rows;
+                    console.log('    -> 识别为 Query List');
+                } else if (lowerName === 'manual query rate_field' || lowerName === 'manual query rate field' || lowerName.indexOf('manual query rate_field') !== -1 || lowerName.indexOf('manual query rate field') !== -1) {
+                    manualFieldRows = rows;
+                    console.log('    -> 识别为 Manual Query Rate_Field');
+                } else if (lowerName === 'manual query rate_form' || lowerName === 'manual query rate form' || lowerName.indexOf('manual query rate_form') !== -1 || lowerName.indexOf('manual query rate form') !== -1) {
+                    manualFormRows = rows;
+                    console.log('    -> 识别为 Manual Query Rate_Form');
+                } else if (lowerName === 'manual query rate_country' || lowerName === 'manual query rate country' || lowerName.indexOf('manual query rate_country') !== -1 || lowerName.indexOf('manual query rate country') !== -1) {
+                    manualCountryRows = rows;
+                    console.log('    -> ✅ 识别为 Manual Query Rate_Country');
+                } else if (lowerName === 'manual query rate_site' || lowerName === 'manual query rate site' || lowerName.indexOf('manual query rate_site') !== -1 || lowerName.indexOf('manual query rate site') !== -1) {
+                    manualSiteRows = rows;
+                    console.log('    -> ✅ 识别为 Manual Query Rate_Site');
+                }
+            }
+            
+            console.log('=== 汇总 ===');
+            console.log('Query List 行数:', queryRows.length);
+            console.log('Manual Country 行数:', manualCountryRows.length);
+            console.log('Manual Site 行数:', manualSiteRows.length);
+            
+            cb({ queries: queryRows, manualField: manualFieldRows, manualForm: manualFormRows, manualCountry: manualCountryRows, manualSite: manualSiteRows });
+        };
+        reader.readAsArrayBuffer(file);
+    }
+    
+    function getSubjectStatusDistribution(pageStatusRows) {
+        var statusMap = new Map();
+        for (var i=0;i<pageStatusRows.length;i++) {
+            var rec = pageStatusRows[i];
+            var subjectName = rec["Subject Name"] || rec["SubjectName"] || rec["Subject"] || "";
+            var subjectStatus = rec["Subject Status Name"] || rec["SubjectStatusName"] || rec["Subject Status"] || "";
+            if (subjectName) {
+                if (!statusMap.has(subjectName)) {
+                    var displayName = getDisplayStatusName(subjectStatus);
+                    statusMap.set(subjectName, displayName);
+                }
+            }
+        }
+        var statusCounts = {};
+        var keys = Array.from(statusMap.keys());
+        for (var i=0;i<keys.length;i++) {
+            var status = statusMap.get(keys[i]) || "Unknown";
+            if (!statusCounts[status]) statusCounts[status] = 0;
+            statusCounts[status]++;
+        }
+        return statusCounts;
+    }
+    
+    function computeEnrollmentMetrics(pageStatusRows) {
+        var allSubjects = new Set();
+        var screeningSubjects = new Set();
+        var screenFailedSubjects = new Set();
+        var subjectStatusMap = new Map();
+        var randomizedSubjects = new Set();
+        
+        for (var i=0;i<pageStatusRows.length;i++) {
+            var rec = pageStatusRows[i];
+            var subjectName = rec["Subject Name"] || rec["SubjectName"] || rec["Subject"] || "";
+            var subjectStatus = rec["Subject Status Name"] || rec["SubjectStatusName"] || rec["Subject Status"] || "";
+            var country = normalizeCountry(rec.Country || rec.country || "Unknown");
+            var siteId = rec["Site Number"] || rec["SiteNumber"] || rec["Site ID"] || "Unknown";
+            
+            if (subjectName) {
+                allSubjects.add(subjectName);
+                var statusLower = subjectStatus.toLowerCase();
+                if (statusLower === 'screening') {
+                    screeningSubjects.add(subjectName);
+                } else if (statusLower === 'screen failed' || statusLower === 'screenfailed' || statusLower === 'screen failure') {
+                    screenFailedSubjects.add(subjectName);
+                } else {
+                    randomizedSubjects.add(subjectName);
+                }
+                if (!subjectStatusMap.has(subjectName)) {
+                    subjectStatusMap.set(subjectName, { status: subjectStatus, country: country, siteId: siteId });
+                }
+            }
+        }
+        
+        var totalSubjects = allSubjects.size;
+        var screeningCount = screeningSubjects.size;
+        var screenFailedCount = screenFailedSubjects.size;
+        var enrolledCount = totalSubjects - screeningCount - screenFailedCount;
+        var screenFailureRate = totalSubjects > 0 ? (screenFailedCount / totalSubjects) * 100 : 0;
+        var enrollmentRate = TARGET_ENROLLMENT > 0 ? (enrolledCount / TARGET_ENROLLMENT) * 100 : 0;
+        
+        return { 
+            totalSubjects: totalSubjects, 
+            screeningCount: screeningCount, 
+            screenFailedCount: screenFailedCount, 
+            enrolledCount: enrolledCount, 
+            screenFailureRate: screenFailureRate,
+            enrollmentRate: enrollmentRate,
+            targetEnrollment: TARGET_ENROLLMENT,
+            subjectStatusMap: subjectStatusMap,
+            randomizedSubjects: randomizedSubjects
+        };
+    }
+    
+    function computeSDVAgingDays(loglineSDVRows) {
+        var uniqueMap = new Map();
+        for (var i=0;i<loglineSDVRows.length;i++) {
+            var rec = loglineSDVRows[i];
+            var subjectName = rec["Subject Name"] || rec["SubjectName"] || rec["Subject"] || "";
+            var instanceName = rec["Instance Name"] || rec["InstanceName"] || rec["Instance"] || "";
+            var dataPageName = rec["Data Page Name"] || rec["DataPageName"] || rec["Page Name"] || rec["Form Name"] || "";
+            if (!subjectName || !instanceName || !dataPageName) continue;
+            var key = subjectName + "|" + instanceName + "|" + dataPageName;
+            var daysDiff = rec["Days Diff"] || rec["Days_Diff"] || rec["DaysDiff"] || rec["Days diff"] || rec["days diff"];
+            var days = 0;
+            if (daysDiff !== undefined && daysDiff !== null && daysDiff !== "") {
+                days = parseInt(daysDiff);
+                if (isNaN(days)) days = 0;
+            }
+            if (!uniqueMap.has(key) || uniqueMap.get(key) < days) {
+                uniqueMap.set(key, days);
+            }
+        }
+        var sdvDaysList = [];
+        var keys = Array.from(uniqueMap.keys());
+        for (var i=0;i<keys.length;i++) {
+            var days = uniqueMap.get(keys[i]);
+            if (days >= 0) sdvDaysList.push(days);
+        }
+        return sdvDaysList;
+    }
+    
+    function computeSDVMaxDaysBySubject(loglineSDVRows) {
+        var subjectSDVMax = new Map();
+        var uniqueMap = new Map();
+        
+        for (var i=0;i<loglineSDVRows.length;i++) {
+            var rec = loglineSDVRows[i];
+            var subjectName = rec["Subject Name"] || rec["SubjectName"] || rec["Subject"] || "";
+            var instanceName = rec["Instance Name"] || rec["InstanceName"] || rec["Instance"] || "";
+            var dataPageName = rec["Data Page Name"] || rec["DataPageName"] || rec["Page Name"] || rec["Form Name"] || "";
+            if (!subjectName || !instanceName || !dataPageName) continue;
+            var key = subjectName + "|" + instanceName + "|" + dataPageName;
+            var daysDiff = parseInt(rec["Days Diff"] || rec["Days_Diff"] || rec["DaysDiff"] || rec["Days diff"] || rec["days diff"] || 0);
+            if (isNaN(daysDiff)) daysDiff = 0;
+            if (!uniqueMap.has(key) || uniqueMap.get(key) < daysDiff) {
+                uniqueMap.set(key, daysDiff);
+            }
+        }
+        
+        var keys = Array.from(uniqueMap.keys());
+        for (var i=0;i<keys.length;i++) {
+            var parts = keys[i].split('|');
+            var subjectName = parts[0] || "";
+            var days = uniqueMap.get(keys[i]);
+            if (subjectName) {
+                if (!subjectSDVMax.has(subjectName) || subjectSDVMax.get(subjectName) < days) {
+                    subjectSDVMax.set(subjectName, days);
+                }
+            }
+        }
+        return subjectSDVMax;
+    }
+    
+    function sortData(data, column, order) {
+        return data.slice().sort(function(a, b) {
+            var aVal = a[column];
+            var bVal = b[column];
+            if (typeof aVal === 'number' && typeof bVal === 'number') {
+                return order === 'desc' ? bVal - aVal : aVal - bVal;
+            }
+            if (typeof aVal === 'string' && typeof bVal === 'string') {
+                return order === 'desc' ? bVal.localeCompare(aVal) : aVal.localeCompare(bVal);
+            }
+            return 0;
+        });
+    }
+    
+    function rebuildFromSources() {
+        var cMap=new Map(), sMap=new Map(), subMap=new Map();
+        var studyMissingDays=[];
+        var studyOpenQueryDays = [];
+        var studyAnsweredQueryDays = [];
+        var studySDVDays = [];
+        
+        var enrollmentMetrics = computeEnrollmentMetrics(masterData.pageStatusRows);
+        var sdvDaysList = computeSDVAgingDays(masterData.loglineSDVRows);
+        var subjectSDVMaxMap = computeSDVMaxDaysBySubject(masterData.loglineSDVRows);
+        var subjectStatusDistribution = getSubjectStatusDistribution(masterData.pageStatusRows);
+        
+        var randomizedSubjects = enrollmentMetrics.randomizedSubjects || new Set();
+        
+        // ===== Manual Query Rate 计算 (Study Level) =====
+        var manualQueryTotal = 0;
+        var fieldTotal = 0;
+        
+        for (var i=0;i<masterData.manualForm.length;i++) {
+            var rec = masterData.manualForm[i];
+            var manualQ = safeParseFloat(rec["Manual Query #"] || rec["Manual Query"] || rec["ManualQuery#"] || rec["ManualQuery"] || 0);
+            var field = safeParseFloat(rec["Field #"] || rec["Field"] || rec["Field#"] || 0);
+            if (!isNaN(manualQ)) manualQueryTotal += manualQ;
+            if (!isNaN(field)) fieldTotal += field;
+        }
+        
+        if (manualQueryTotal === 0 && fieldTotal === 0) {
+            for (var i=0;i<masterData.manualField.length;i++) {
+                var rec = masterData.manualField[i];
+                var manualQ = safeParseFloat(rec["Manual Query #"] || rec["Manual Query"] || rec["ManualQuery#"] || rec["ManualQuery"] || 0);
+                var field = safeParseFloat(rec["Field #"] || rec["Field"] || rec["Field#"] || 0);
+                if (!isNaN(manualQ)) manualQueryTotal += manualQ;
+                if (!isNaN(field)) fieldTotal += field;
+            }
+        }
+        
+        var manualQueryRate = fieldTotal > 0 ? (manualQueryTotal / fieldTotal) * 100 : 0;
+        
+        // ===== 读取 Country 级别的数据 (用于计算 Query Rate) =====
+        var countryFieldSum = new Map();
+        var countryManualSum = new Map();
+        
+        console.log('=== 处理 Country Query Rate (计算) ===');
+        console.log('manualCountry 行数:', masterData.manualCountry.length);
+        
+        for (var i=0;i<masterData.manualCountry.length;i++) {
+            var rec = masterData.manualCountry[i];
+            console.log('第', i+1, '行原始数据:', JSON.stringify(rec));
+            
+            var countryKey = findKey(rec, ['country']);
+            var country = countryKey ? rec[countryKey] : "";
+            var normalizedCountry = normalizeCountry(country);
+            
+            var fieldKey = findKey(rec, ['field']);
+            var field = safeParseFloat(fieldKey ? rec[fieldKey] : 0);
+            
+            var manualKey = findKey(rec, ['manual query', 'manualquery']);
+            var manualQ = safeParseFloat(manualKey ? rec[manualKey] : 0);
+            
+            console.log('  Country: "' + country + '" -> normalized: "' + normalizedCountry + '"');
+            console.log('  Field #: ' + field + ', Manual Query #: ' + manualQ);
+            
+            if (normalizedCountry && normalizedCountry !== 'Unknown') {
+                if (!countryFieldSum.has(normalizedCountry)) {
+                    countryFieldSum.set(normalizedCountry, 0);
+                    countryManualSum.set(normalizedCountry, 0);
+                }
+                countryFieldSum.set(normalizedCountry, countryFieldSum.get(normalizedCountry) + (isNaN(field) ? 0 : field));
+                countryManualSum.set(normalizedCountry, countryManualSum.get(normalizedCountry) + (isNaN(manualQ) ? 0 : manualQ));
+            }
+        }
+        
+        var countryQueryRateMap = new Map();
+        var countryKeys = Array.from(countryFieldSum.keys());
+        for (var i=0;i<countryKeys.length;i++) {
+            var c = countryKeys[i];
+            var field = countryFieldSum.get(c) || 0;
+            var manual = countryManualSum.get(c) || 0;
+            var rate = field > 0 ? (manual / field) * 100 : 0;
+            countryQueryRateMap.set(c, rate);
+            console.log('  ' + c + ': Field # = ' + field + ', Manual Query # = ' + manual + ', Query Rate = ' + rate.toFixed(4) + '%');
+        }
+        
+        // ===== 读取 Site 级别的数据 (用于计算 Query Rate) =====
+        var siteFieldSum = new Map();
+        var siteManualSum = new Map();
+        
+        console.log('=== 处理 Site Query Rate (计算) ===');
+        console.log('manualSite 行数:', masterData.manualSite.length);
+        
+        for (var i=0;i<masterData.manualSite.length;i++) {
+            var rec = masterData.manualSite[i];
+            console.log('第', i+1, '行原始数据:', JSON.stringify(rec));
+            
+            var siteKey = findKey(rec, ['site id', 'siteid', 'site']);
+            var siteId = siteKey ? String(rec[siteKey]).trim() : "";
+            
+            var fieldKey = findKey(rec, ['field']);
+            var field = safeParseFloat(fieldKey ? rec[fieldKey] : 0);
+            
+            var manualKey = findKey(rec, ['manual query', 'manualquery']);
+            var manualQ = safeParseFloat(manualKey ? rec[manualKey] : 0);
+            
+            console.log('  Site ID: "' + siteId + '"');
+            console.log('  Field #: ' + field + ', Manual Query #: ' + manualQ);
+            
+            if (siteId) {
+                if (!siteFieldSum.has(siteId)) {
+                    siteFieldSum.set(siteId, 0);
+                    siteManualSum.set(siteId, 0);
+                }
+                siteFieldSum.set(siteId, siteFieldSum.get(siteId) + (isNaN(field) ? 0 : field));
+                siteManualSum.set(siteId, siteManualSum.get(siteId) + (isNaN(manualQ) ? 0 : manualQ));
+            }
+        }
+        
+        var siteQueryRateMap = new Map();
+        var siteKeys = Array.from(siteFieldSum.keys());
+        for (var i=0;i<siteKeys.length;i++) {
+            var s = siteKeys[i];
+            var field = siteFieldSum.get(s) || 0;
+            var manual = siteManualSum.get(s) || 0;
+            var rate = field > 0 ? (manual / field) * 100 : 0;
+            siteQueryRateMap.set(s, rate);
+            console.log('  ' + s + ': Field # = ' + field + ', Manual Query # = ' + manual + ', Query Rate = ' + rate.toFixed(4) + '%');
+        }
+        
+        // ===== 处理 Missing Pages (新格式) =====
+        for (var i=0;i<masterData.missingPages.length;i++) {
+            var rec = masterData.missingPages[i];
+            
+            // 新格式列名: Type, Country, Site ID, Subject Name, Subject Status Name, Instance Name, Data Page Name, Visit date, Daysdiff
+            var country = normalizeCountry(rec.Country || rec.country || "Unknown");
+            var siteId = rec["Site ID"] || rec.siteId || rec["Site ID "] || "Unknown";
+            var siteName = rec["Site Name"] || rec.siteName || siteId;
+            var subId = rec["Subject Name"] || rec.subjectName || rec["Subject ID"] || null;
+            
+            // 兼容新旧格式的 Days 列
+            var days = parseInt(rec.Daysdiff || rec["Daysdiff"] || rec["Days Diff"] || rec.DaysDiff || rec["Daysdiff "] || 0);
+            
+            studyMissingDays.push(days);
+            
+            // Country
+            if (!cMap.has(country)) {
+                cMap.set(country, {
+                    id: country, name: country, missingCount: 0, maxDaysDiff: 0,
+                    openQueryCount: 0, answeredQueryCount: 0,
+                    pageEntered: 0, sdved: 0, notSdv: 0, reSdv: 0,
+                    sites: new Set(), missingDaysList: [],
+                    openQueryDaysList: [], answeredQueryDaysList: [],
+                    enrolledCount: 0, totalSubjects: 0, queryRate: 0
+                });
+            }
+            var c = cMap.get(country);
+            c.missingCount++;
+            c.maxDaysDiff = Math.max(c.maxDaysDiff, days);
+            c.missingDaysList.push(days);
+            if (siteId) c.sites.add(siteId);
+            
+            // Site
+            if (!sMap.has(siteId)) {
+                sMap.set(siteId, {
+                    id: siteId, name: siteName, countryId: country,
+                    missingCount: 0, maxDaysDiff: 0,
+                    openQueryCount: 0, answeredQueryCount: 0,
+                    pageEntered: 0, sdved: 0, notSdv: 0, reSdv: 0,
+                    subjects: new Set(), missingDaysList: [],
+                    openQueryDaysList: [], answeredQueryDaysList: [],
+                    enrolledCount: 0, totalSubjects: 0, queryRate: 0
+                });
+            }
+            var s = sMap.get(siteId);
+            s.missingCount++;
+            s.maxDaysDiff = Math.max(s.maxDaysDiff, days);
+            s.missingDaysList.push(days);
+            if (subId) s.subjects.add(subId);
+            
+            // Subject
+            if (subId) {
+                if (!subMap.has(subId)) {
+                    subMap.set(subId, {
+                        id: subId, siteId: siteId,
+                        missingCount: 0, maxDaysDiff: 0,
+                        missingPagesList: [], missingDaysList: [],
+                        openQueryCount: 0, answeredQueryCount: 0,
+                        pageEntered: 0, sdved: 0, notSdv: 0, reSdv: 0,
+                        queryDetails: []
+                    });
+                }
+                var sub = subMap.get(subId);
+                sub.missingCount++;
+                sub.maxDaysDiff = Math.max(sub.maxDaysDiff, days);
+                sub.missingPagesList.push(rec["Data Page Name"] || rec.dataPageName || rec["Page Name"] || rec["Data Page Name "] || "Unknown");
+                sub.missingDaysList.push(days);
+            }
+        }
+        
+        // ===== 统计 Query List 中的 Open/Answered =====
+        var totalOpenQueries = 0;
+        var totalAnsweredQueries = 0;
+        
+        for (var i=0;i<masterData.queries.length;i++) {
+            var rec = masterData.queries[i];
+            var status = rec["Query Status Name"] || rec.queryStatusName || rec["Query Status"] || "";
+            var statusStr = String(status).trim();
+            if (statusStr === "Open") {
+                totalOpenQueries++;
+            } else if (statusStr === "Answered") {
+                totalAnsweredQueries++;
+            }
+        }
+        var totalQueries = totalOpenQueries + totalAnsweredQueries;
+        
+        // 处理 Query List - 按 country/site/subject 分组统计
+        for(var i=0;i<masterData.queries.length;i++){
+            var rec = masterData.queries[i];
+            var country=normalizeCountry(rec.Country||rec.country||"Unknown");
+            var siteId=rec["Site ID"]||rec.siteId||rec["Site Number"]||"Unknown";
+            var subId=rec["Subject Name"]||rec.subjectName||rec["Subject ID"]||null;
+            var statusStr = String(rec["Query Status Name"] || rec.queryStatusName || rec["Query Status"] || "").trim();
+            var statusCat = "Other";
+            if (statusStr === "Open") statusCat = "Open";
+            else if (statusStr === "Answered") statusCat = "Answered";
+            
+            var today = new Date(); today.setHours(0,0,0,0);
+            var daysCount = 0;
+            
+            if(statusCat === "Open") {
+                var openDateStr = rec["Query Open Date"] || rec["QueryOpenDate"] || rec["Open Date"] || rec["Created Date"] || "";
+                var openDate = parseDate(openDateStr);
+                if (openDate) daysCount = daysBetween(openDate, today);
+                if (daysCount > 0) studyOpenQueryDays.push(daysCount);
+            } else if(statusCat === "Answered") {
+                var responseDateStr = rec["Query Response Date"] || rec["QueryResponseDate"] || rec["Response Date"] || rec["Closed Date"] || rec["Resolved Date"] || "";
+                var responseDate = parseDate(responseDateStr);
+                if (responseDate) daysCount = daysBetween(responseDate, today);
+                if (daysCount > 0) studyAnsweredQueryDays.push(daysCount);
+            }
+            
+            if(statusCat === "Open" || statusCat === "Answered"){
+                if(!cMap.has(country)) {
+                    cMap.set(country, {id:country,name:country,missingCount:0,maxDaysDiff:0,openQueryCount:0,answeredQueryCount:0,pageEntered:0,sdved:0,notSdv:0,reSdv:0,sites:new Set(), missingDaysList:[], openQueryDaysList:[], answeredQueryDaysList:[], enrolledCount:0, totalSubjects:0, queryRate:0});
+                }
+                var c = cMap.get(country);
+                if(statusCat === "Open") { 
+                    c.openQueryCount++; 
+                    c.openQueryDaysList.push(daysCount); 
+                } else { 
+                    c.answeredQueryCount++; 
+                    c.answeredQueryDaysList.push(daysCount); 
+                }
+                
+                if(!sMap.has(siteId)) {
+                    sMap.set(siteId, {id:siteId,name:siteId,countryId:country,missingCount:0,maxDaysDiff:0,openQueryCount:0,answeredQueryCount:0,pageEntered:0,sdved:0,notSdv:0,reSdv:0,subjects:new Set(), missingDaysList:[], openQueryDaysList:[], answeredQueryDaysList:[], enrolledCount:0, totalSubjects:0, queryRate:0});
+                }
+                var s = sMap.get(siteId);
+                if(statusCat === "Open") { 
+                    s.openQueryCount++; 
+                    s.openQueryDaysList.push(daysCount); 
+                } else { 
+                    s.answeredQueryCount++; 
+                    s.answeredQueryDaysList.push(daysCount); 
+                }
+                
+                if(subId) {
+                    if(!subMap.has(subId)) {
+                        subMap.set(subId, {id:subId,siteId:siteId,missingCount:0,maxDaysDiff:0,missingPagesList:[],missingDaysList:[],openQueryCount:0,answeredQueryCount:0,pageEntered:0,sdved:0,notSdv:0,reSdv:0,queryDetails:[]});
+                    }
+                    var sub = subMap.get(subId);
+                    if(statusCat === "Open") sub.openQueryCount++;
+                    else sub.answeredQueryCount++;
+                    if(!sub.queryDetails) sub.queryDetails=[];
+                    sub.queryDetails.push({text:rec["Query Text"]||"", status:rec["Query Status Name"]||"", category:statusCat, days:daysCount});
+                }
+            }
+        }
+        
+        // 汇总 summary 数据
+        for(var i=0;i<masterData.countrySummary.length;i++){
+            var rec = masterData.countrySummary[i];
+            var country=normalizeCountry(rec.Country||rec.country||"Unknown");
+            var pe=Number(rec["Page entered #"])||0, sdved=Number(rec["SDVed #"])||0, notSdv=Number(rec["Not SDV #"])||0, reSdv=Number(rec["Re-SDV #"])||0;
+            if(cMap.has(country)) { var cc=cMap.get(country); cc.pageEntered=pe; cc.sdved=sdved; cc.notSdv=notSdv; cc.reSdv=reSdv; }
+        }
+        for(var i=0;i<masterData.siteSummary.length;i++){
+            var rec = masterData.siteSummary[i];
+            var country=normalizeCountry(rec.Country||rec.country||"Unknown");
+            var siteId=rec["Site ID"]||rec.siteId||"Unknown";
+            var siteName=rec["Site Name"]||rec.siteName||siteId;
+            var pe=Number(rec["Page entered #"])||0, sdved=Number(rec["SDVed #"])||0, notSdv=Number(rec["Not SDV #"])||0, reSdv=Number(rec["Re-SDV #"])||0;
+            if(sMap.has(siteId)){ var ss=sMap.get(siteId); ss.pageEntered=pe; ss.sdved=sdved; ss.notSdv=notSdv; ss.reSdv=reSdv; ss.name=siteName; ss.countryId=country; }
+            else sMap.set(siteId,{id:siteId,name:siteName,countryId:country,missingCount:0,maxDaysDiff:0,openQueryCount:0,answeredQueryCount:0,pageEntered:pe,sdved,notSdv,reSdv,subjects:new Set(),missingDaysList:[],openQueryDaysList:[],answeredQueryDaysList:[],enrolledCount:0,totalSubjects:0,queryRate:0});
+            if(cMap.has(country)) cMap.get(country).sites.add(siteId);
+        }
+        for(var i=0;i<masterData.subjectSummary.length;i++){
+            var rec = masterData.subjectSummary[i];
+            var siteId=rec["Site Number"]||rec.siteNumber||rec["Site ID"]||"Unknown";
+            var subId=rec["Subject Name"]||rec.subjectName||rec["Subject ID"]||null;
+            if(!subId) continue;
+            var pe=Number(rec["Page entered #"])||0, sdved=Number(rec["SDVed #"])||0, notSdv=Number(rec["Not SDV #"])||0, reSdv=Number(rec["Re-SDV #"])||0;
+            if(subMap.has(subId)){ var subb=subMap.get(subId); subb.pageEntered=pe; subb.sdved=sdved; subb.notSdv=notSdv; subb.reSdv=reSdv; subb.siteId=siteId; }
+        }
+        
+        // 填充 enrollment
+        var countryEnrollment = new Map();
+        var siteEnrollment = new Map();
+        var subjKeys2 = Array.from(enrollmentMetrics.subjectStatusMap.keys());
+        for (var i=0;i<subjKeys2.length;i++) {
+            var subName = subjKeys2[i];
+            var info = enrollmentMetrics.subjectStatusMap.get(subName);
+            var country = info.country;
+            var siteId = info.siteId;
+            var status = info.status.toLowerCase();
+            if (status !== 'screening' && status !== 'screen failed' && status !== 'screenfailure' && status !== 'screen failure') {
+                if (!countryEnrollment.has(country)) countryEnrollment.set(country, 0);
+                countryEnrollment.set(country, countryEnrollment.get(country) + 1);
+                if (!siteEnrollment.has(siteId)) siteEnrollment.set(siteId, 0);
+                siteEnrollment.set(siteId, siteEnrollment.get(siteId) + 1);
+            }
+        }
+        var cKeys = Array.from(cMap.keys());
+        for (var i=0;i<cKeys.length;i++) {
+            var country = cKeys[i];
+            var c = cMap.get(country);
+            c.enrolledCount = countryEnrollment.get(country) || 0;
+            if (countryQueryRateMap.has(country)) {
+                c.queryRate = countryQueryRateMap.get(country);
+            }
+        }
+        var sKeys = Array.from(sMap.keys());
+        for (var i=0;i<sKeys.length;i++) {
+            var siteId = sKeys[i];
+            var s = sMap.get(siteId);
+            s.enrolledCount = siteEnrollment.get(siteId) || 0;
+            if (siteQueryRateMap.has(siteId)) {
+                s.queryRate = siteQueryRateMap.get(siteId);
+            }
+        }
+        
+        // SDV max days
+        var countrySDVMax = new Map();
+        var siteSDVMax = new Map();
+        var subKeysArr = Array.from(subMap.keys());
+        for (var i=0;i<subKeysArr.length;i++) {
+            var sub = subMap.get(subKeysArr[i]);
+            var sdvMax = subjectSDVMaxMap.get(sub.id) || 0;
+            sub.sdvMaxDays = sdvMax;
+        }
+        for (var i=0;i<subKeysArr.length;i++) {
+            var sub = subMap.get(subKeysArr[i]);
+            var siteId = sub.siteId;
+            var country = sMap.has(siteId) ? sMap.get(siteId).countryId : "Unknown";
+            var sdvMax = sub.sdvMaxDays || 0;
+            if (!countrySDVMax.has(country) || countrySDVMax.get(country) < sdvMax) {
+                countrySDVMax.set(country, sdvMax);
+            }
+            if (!siteSDVMax.has(siteId) || siteSDVMax.get(siteId) < sdvMax) {
+                siteSDVMax.set(siteId, sdvMax);
+            }
+        }
+        for (var i=0;i<cKeys.length;i++) {
+            var country = cKeys[i];
+            var c = cMap.get(country);
+            c.sdvMaxDays = countrySDVMax.get(country) || 0;
+        }
+        for (var i=0;i<sKeys.length;i++) {
+            var siteId = sKeys[i];
+            var s = sMap.get(siteId);
+            s.sdvMaxDays = siteSDVMax.get(siteId) || 0;
+        }
+        
+        // Build country, site, subject arrays
+        var countriesArr = [];
+        for(var i=0;i<cKeys.length;i++){
+            var c = cMap.get(cKeys[i]);
+            var total=c.pageEntered+c.missingCount;
+            var dataEntryRate=total>0?(c.pageEntered/total)*100:0;
+            var sdvRate=calcSdvRate(c.sdved,c.notSdv,c.reSdv);
+            
+            var entryScore = getColorScore(dataEntryRate, 60, 80);
+            var sdvScore = getColorScore(sdvRate, 60, 80);
+            var queryScore = getQueryColorScore(c.queryRate || 0);
+            var riskScore = entryScore * sdvScore * queryScore;
+            var riskInfo = getRiskLevel(riskScore);
+            
+            countriesArr.push({
+                id:c.id, name:c.name, missingCount:c.missingCount, maxDaysDiff:c.maxDaysDiff,
+                openQueryCount:c.openQueryCount, answeredQueryCount:c.answeredQueryCount,
+                pageEntered:c.pageEntered, sdved:c.sdved, notSdv:c.notSdv, reSdv:c.reSdv,
+                siteCount:c.sites.size, dataEntryRate:dataEntryRate, sdvRate:sdvRate,
+                missingAging: getBucketCounts(c.missingDaysList||[]),
+                enrolledCount: c.enrolledCount || 0,
+                sdvMaxDays: c.sdvMaxDays || 0,
+                queryRate: c.queryRate || 0,
+                riskScore: riskScore,
+                riskLevel: riskInfo.level,
+                riskClass: riskInfo.cssClass
+            });
+        }
+        countriesArr.sort(function(a, b){ return b.enrolledCount - a.enrolledCount; });
+        
+        var sitesArr = [];
+        for(var i=0;i<sKeys.length;i++){
+            var s = sMap.get(sKeys[i]);
+            var total=s.pageEntered+s.missingCount;
+            var dataEntryRate=total>0?(s.pageEntered/total)*100:0;
+            var sdvRate=calcSdvRate(s.sdved,s.notSdv,s.reSdv);
+            
+            var entryScore = getColorScore(dataEntryRate, 60, 80);
+            var sdvScore = getColorScore(sdvRate, 60, 80);
+            var queryScore = getQueryColorScore(s.queryRate || 0);
+            var riskScore = entryScore * sdvScore * queryScore;
+            var riskInfo = getRiskLevel(riskScore);
+            
+            sitesArr.push({
+                id:s.id, name:s.name, countryId:s.countryId, missingCount:s.missingCount,
+                maxDaysDiff:s.maxDaysDiff, openQueryCount:s.openQueryCount, answeredQueryCount:s.answeredQueryCount,
+                pageEntered:s.pageEntered, sdved:s.sdved, notSdv:s.notSdv, reSdv:s.reSdv,
+                subjectCount:s.subjects.size, dataEntryRate:dataEntryRate, sdvRate:sdvRate,
+                missingAging: getBucketCounts(s.missingDaysList||[]),
+                enrolledCount: s.enrolledCount || 0,
+                sdvMaxDays: s.sdvMaxDays || 0,
+                queryRate: s.queryRate || 0,
+                riskScore: riskScore,
+                riskLevel: riskInfo.level,
+                riskClass: riskInfo.cssClass
+            });
+        }
+        
+        var subjectsArr = [];
+        for(var i=0;i<subKeysArr.length;i++){
+            var sub = subMap.get(subKeysArr[i]);
+            var total=sub.pageEntered+sub.missingCount;
+            var dataEntryRate=total>0?(sub.pageEntered/total)*100:0;
+            var sdvRate=calcSdvRate(sub.sdved,sub.notSdv,sub.reSdv);
+            subjectsArr.push({
+                id:sub.id, siteId:sub.siteId, missingCount:sub.missingCount, maxDaysDiff:sub.maxDaysDiff,
+                missingPagesList:sub.missingPagesList, missingDaysList:sub.missingDaysList,
+                openQueryCount:sub.openQueryCount, answeredQueryCount:sub.answeredQueryCount,
+                pageEntered:sub.pageEntered, sdved:sub.sdved, notSdv:sub.notSdv, reSdv:sub.reSdv,
+                queryDetails:sub.queryDetails, dataEntryRate:dataEntryRate, sdvRate:sdvRate,
+                sdvMaxDays: sub.sdvMaxDays || 0
+            });
+        }
+        
+        // Study level
+        var totalMissing=0,totalPage=0,totalSdved=0,totalNot=0,totalRe=0;
+        for(var i=0;i<countriesArr.length;i++){ 
+            var c=countriesArr[i]; 
+            totalMissing+=c.missingCount; 
+            totalPage+=c.pageEntered; 
+            totalSdved+=c.sdved; 
+            totalNot+=c.notSdv; 
+            totalRe+=c.reSdv; 
+        }
+        var studyDataEntry=totalPage+totalMissing>0?(totalPage/(totalPage+totalMissing))*100:0;
+        var studySdv=calcSdvRate(totalSdved,totalNot,totalRe);
+        var studyMissingBuckets=getBucketCounts(studyMissingDays);
+        var studyOpenQueryBuckets=getBucketCounts(studyOpenQueryDays);
+        var studyAnsweredQueryBuckets=getBucketCounts(studyAnsweredQueryDays);
+        var studySDVBuckets=getSDVBucketCounts(sdvDaysList);
+        var maxDays = 0;
+        for(var i=0;i<studyMissingDays.length;i++){ if(studyMissingDays[i]>maxDays) maxDays=studyMissingDays[i]; }
+        var overallSDVMax = sdvDaysList.length > 0 ? Math.max.apply(null, sdvDaysList) : 0;
+        
+        var studyObj={ 
+            missingPages:totalMissing, 
+            openQueries:totalOpenQueries, 
+            answeredQueries:totalAnsweredQueries, 
+            pageEntered:totalPage, 
+            dataEntryRate:studyDataEntry, 
+            sdvRate:studySdv, 
+            sdved:totalSdved, 
+            notSdv:totalNot, 
+            reSdv:totalRe, 
+            maxDaysDiff:maxDays, 
+            missingAging:studyMissingBuckets, 
+            openQueryAging:studyOpenQueryBuckets, 
+            answeredQueryAging:studyAnsweredQueryBuckets, 
+            sdvAging:studySDVBuckets,
+            totalSubjects: enrollmentMetrics.totalSubjects,
+            enrolledCount: enrollmentMetrics.enrolledCount,
+            screenedCount: enrollmentMetrics.totalSubjects,
+            screeningCount: enrollmentMetrics.screeningCount,
+            screenFailedCount: enrollmentMetrics.screenFailedCount,
+            screenFailureRate: enrollmentMetrics.screenFailureRate,
+            enrollmentRate: enrollmentMetrics.enrollmentRate,
+            targetEnrollment: enrollmentMetrics.targetEnrollment,
+            sdvMaxDays: overallSDVMax,
+            subjectStatusDistribution: subjectStatusDistribution,
+            manualQueryRate: manualQueryRate,
+            manualQueryTotal: manualQueryTotal,
+            fieldTotal: fieldTotal
+        };
+        return { study:studyObj, countries:countriesArr, sites:sitesArr, subjects:subjectsArr };
+    }
+    
+    function refresh(){ currentDisplayData=rebuildFromSources(); renderKPIs(); renderStudyTable(); }
+    
+    function renderKPIs(){
+        var s=currentDisplayData.study;
+        var enrollmentGauge = renderSemiGauge(s.enrollmentRate, "Enrollment Rate", s.enrolledCount + " / " + s.targetEnrollment, false);
+        
+        var statusDist = s.subjectStatusDistribution || {};
+        var statusKeys = Object.keys(statusDist);
+        var statusColorMap = {
+            'Randomized': '#10b981',
+            'Screening': '#3b82f6',
+            'Screen Failed': '#f97316',
+            'EOS': '#dc2626',
+            'EOT': '#8b5cf6',
+            'Withdraw from study': '#dc2626',
+            'Withdraw from treatment': '#8b5cf6',
+            'Unknown': '#94a3b8'
+        };
+        var defaultColors = ['#ec4899', '#14b8a6', '#06b6d4', '#84cc16'];
+        var defaultColorIndex = 0;
+        var pieData = [];
+        var pieColors = [];
+        var totalParticipants = 0;
+        for (var i=0;i<statusKeys.length;i++) {
+            var key = statusKeys[i];
+            if (key && statusDist[key] > 0) {
+                var displayLabel = key;
+                var color = statusColorMap[displayLabel];
+                if (!color) {
+                    color = defaultColors[defaultColorIndex % defaultColors.length];
+                    defaultColorIndex++;
+                }
+                pieData.push({ label: displayLabel, value: statusDist[key], color: color });
+                pieColors.push(color);
+                totalParticipants += statusDist[key];
+            }
+        }
+        pieData.sort(function(a, b){ return b.value - a.value; });
+        var sortedColors = pieData.map(function(d){ return d.color; });
+        var enrollmentPieHtml = renderPieChartWithLegend(pieData, sortedColors, totalParticipants, 'Participants');
+        
+        var enrollmentHtml = '<div class="kpi-card"><div class="kpi-title"><div class="left-title"><i class="fas fa-users"></i> ENROLLMENT</div></div>' +
+            '<div class="card-two-col">' +
+            '<div class="left">' + enrollmentGauge + '</div>' +
+            '<div class="right">' + enrollmentPieHtml + '</div></div></div>';
+        
+        var missAging=s.missingAging||{lt7:0,seven14:0,fourteen30:0,thirty60:0,gt60:0};
+        var dataGauge = renderSemiGauge(s.dataEntryRate, "Entry Rate", "", false);
+        var missGe30Total = missAging.thirty60 + missAging.gt60;
+        var missPieData = [
+            { label: '<7d', value: missAging.lt7, color: '#10b981' },
+            { label: '7-14d', value: missAging.seven14, color: '#34d399' },
+            { label: '14-30d', value: missAging.fourteen30, color: '#f59e0b' },
+            { label: '30-60d', value: missAging.thirty60, color: '#f97316' },
+            { label: '>60d', value: missAging.gt60, color: '#dc2626' }
+        ];
+        var missColors = ['#10b981', '#34d399', '#f59e0b', '#f97316', '#dc2626'];
+        var missPieHtml = renderPieChartWithLegend(missPieData, missColors, missGe30Total, '>30d');
+        
+        var dataEntryHtml = '<div class="kpi-card"><div class="kpi-title"><div class="left-title"><i class="fas fa-table-list"></i> DATA ENTRY</div>' +
+            '<div class="title-stats"><span class="ts-item"><span class="ts-num">' + s.pageEntered + '</span> Entered</span><span class="ts-item"><span class="ts-num highlight-red">' + s.missingPages + '</span> Missing</span></div></div>' +
+            '<div class="card-two-col">' +
+            '<div class="left">' + dataGauge + '</div>' +
+            '<div class="right">' + missPieHtml + '</div></div></div>';
+        
+        var sdvAging=s.sdvAging||{lt14:0,fourteen30:0,thirty60:0,gt60:0};
+        var sdvGauge = renderSemiGauge(s.sdvRate, "SDV Rate", "", false);
+        var sdvGe30Total = (sdvAging.thirty60||0) + (sdvAging.gt60||0);
+        var sdvPieData = [
+            { label: '<14d', value: sdvAging.lt14||0, color: '#10b981' },
+            { label: '14-30d', value: sdvAging.fourteen30||0, color: '#f59e0b' },
+            { label: '30-60d', value: sdvAging.thirty60||0, color: '#f97316' },
+            { label: '>60d', value: sdvAging.gt60||0, color: '#dc2626' }
+        ];
+        var sdvColors = ['#10b981', '#f59e0b', '#f97316', '#dc2626'];
+        var sdvPieHtml = renderPieChartWithLegend(sdvPieData, sdvColors, sdvGe30Total, '>30d');
+        
+        var sdvHtml = '<div class="kpi-card"><div class="kpi-title"><div class="left-title"><i class="fas fa-clipboard-check"></i> SDV</div>' +
+            '<div class="title-stats"><span class="ts-item"><span class="ts-num">' + s.sdved + '</span> SDVed</span><span class="ts-item"><span class="ts-num highlight-red">' + s.notSdv + '</span> Not SDV</span><span class="ts-item"><span class="ts-num highlight-orange">' + s.reSdv + '</span> Re-SDV</span></div></div>' +
+            '<div class="card-two-col">' +
+            '<div class="left">' + sdvGauge + '</div>' +
+            '<div class="right">' + sdvPieHtml + '</div></div></div>';
+        
+        var manualLabel = s.manualQueryTotal + " / " + s.fieldTotal;
+        var manualGauge = renderSemiGauge(s.manualQueryRate, "Manual Rate", manualLabel, true);
+        var openAging=s.openQueryAging||{lt7:0,seven14:0,fourteen30:0,thirty60:0,gt60:0};
+        var openGe30Total = openAging.thirty60 + openAging.gt60;
+        var openPieData = [
+            { label: '<7d', value: openAging.lt7, color: '#10b981' },
+            { label: '7-14d', value: openAging.seven14, color: '#34d399' },
+            { label: '14-30d', value: openAging.fourteen30, color: '#f59e0b' },
+            { label: '30-60d', value: openAging.thirty60, color: '#f97316' },
+            { label: '>60d', value: openAging.gt60, color: '#dc2626' }
+        ];
+        var openColors = ['#10b981', '#34d399', '#f59e0b', '#f97316', '#dc2626'];
+        var openPieHtml = renderPieChartWithLegend(openPieData, openColors, openGe30Total, '>30d');
+        
+        var totalQueryNum = s.openQueries + s.answeredQueries;
+        var queryHtml = '<div class="kpi-card"><div class="kpi-title"><div class="left-title"><i class="fas fa-question-circle"></i> QUERY <span style="font-size:0.7rem;font-weight:700;color:#1e293b;margin-left:4px;">#' + totalQueryNum + '</span></div>' +
+            '<div class="title-stats"><span class="ts-item"><span class="ts-num highlight-red">' + s.openQueries + '</span> Open</span><span class="ts-item"><span class="ts-num highlight-orange">' + s.answeredQueries + '</span> Answered</span></div></div>' +
+            '<div class="card-two-col">' +
+            '<div class="left">' + manualGauge + '</div>' +
+            '<div class="right">' + openPieHtml + '</div></div></div>';
+        
+        document.getElementById('studyKPIs').innerHTML = enrollmentHtml + dataEntryHtml + sdvHtml + queryHtml;
+    }
+    
+    function renderStudyTable(){
+        var tbody=document.getElementById('tableBody'); 
+        var thead=document.getElementById('tableHeader');
+        if(!currentDisplayData.countries.length){ 
+            tbody.innerHTML='<tr><td colspan="15">No data. Upload required files.</td></tr>'; 
+            return; 
+        }
+        
+        var sortedData = sortData(currentDisplayData.countries, sortState.column, sortState.order);
+        
+        var headers = '<tr>' +
+            '<th data-sort="name">Country <span class="sort-icon ' + (sortState.column==='name' ? 'active' : '') + (sortState.column==='name' && sortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="siteCount">Sites <span class="sort-icon ' + (sortState.column==='siteCount' ? 'active' : '') + (sortState.column==='siteCount' && sortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="enrolledCount">Enrolled <span class="sort-icon active desc"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="dataEntryRate">Entry Rate <span class="sort-icon ' + (sortState.column==='dataEntryRate' ? 'active' : '') + (sortState.column==='dataEntryRate' && sortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="pageEntered">Data Entry <span class="sort-icon ' + (sortState.column==='pageEntered' ? 'active' : '') + (sortState.column==='pageEntered' && sortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="missingCount">Missing <span class="sort-icon ' + (sortState.column==='missingCount' ? 'active' : '') + (sortState.column==='missingCount' && sortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="maxDaysDiff">Max Days <span class="sort-icon ' + (sortState.column==='maxDaysDiff' ? 'active' : '') + (sortState.column==='maxDaysDiff' && sortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="sdvRate">SDV Rate <span class="sort-icon ' + (sortState.column==='sdvRate' ? 'active' : '') + (sortState.column==='sdvRate' && sortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="sdvMaxDays">SDV Max Days <span class="sort-icon ' + (sortState.column==='sdvMaxDays' ? 'active' : '') + (sortState.column==='sdvMaxDays' && sortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="queryRate">Query Rate % <span class="sort-icon ' + (sortState.column==='queryRate' ? 'active' : '') + (sortState.column==='queryRate' && sortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="openQueryCount">Open Q <span class="sort-icon ' + (sortState.column==='openQueryCount' ? 'active' : '') + (sortState.column==='openQueryCount' && sortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="answeredQueryCount">Answered Q <span class="sort-icon ' + (sortState.column==='answeredQueryCount' ? 'active' : '') + (sortState.column==='answeredQueryCount' && sortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="riskScore">Risk Score <span class="sort-icon ' + (sortState.column==='riskScore' ? 'active' : '') + (sortState.column==='riskScore' && sortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="riskLevel">Risk Level <span class="sort-icon ' + (sortState.column==='riskLevel' ? 'active' : '') + (sortState.column==='riskLevel' && sortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th>Action</th>' +
+            '</tr>';
+        
+        var htmlStr = '';
+        for(var i=0;i<sortedData.length;i++){
+            var c=sortedData[i];
+            var total=c.pageEntered+c.missingCount; 
+            var dataRate=total>0?((c.pageEntered/total)*100).toFixed(1):0;
+            var rateClass=dataRate<=60?'cell-highlight-red':(dataRate<=80?'cell-highlight-yellow':'cell-highlight-green');
+            var sdvClass=c.sdvRate<=60?'cell-highlight-red':(c.sdvRate<=80?'cell-highlight-yellow':'cell-highlight-green');
+            var daysBadge='<span class="days-badge '+getDaysClass(c.maxDaysDiff)+'">'+c.maxDaysDiff+'d</span>';
+            var sdvMaxBadge='<span class="days-badge '+getDaysClass(c.sdvMaxDays)+'">'+c.sdvMaxDays+'d</span>';
+            var qrClass = getQueryRateColor(c.queryRate);
+            var qrDisplay = c.queryRate.toFixed(2) + '%';
+            var flagHtml = getCountryFlag(c.name);
+            var riskDisplay = c.riskScore.toFixed(1);
+            var riskLevelDisplay = c.riskLevel;
+            htmlStr += '<tr>' +
+                '<td style="min-width:130px;">'+flagHtml+'</td>' +
+                '<td>'+c.siteCount+'</td>' +
+                '<td>'+c.enrolledCount+'</td>' +
+                '<td class="'+rateClass+'">'+dataRate+'%</td>' +
+                '<td>'+c.pageEntered+'</td>' +
+                '<td style="color:#dc2626; font-weight:600;">'+c.missingCount+'</td>' +
+                '<td>'+daysBadge+'</td>' +
+                '<td class="'+sdvClass+'">'+c.sdvRate.toFixed(1)+'%</td>' +
+                '<td>'+sdvMaxBadge+'</td>' +
+                '<td class="'+qrClass+'">'+qrDisplay+'</td>' +
+                '<td style="color:#b91c1c;">'+c.openQueryCount+'</td>' +
+                '<td style="color:#d97706;">'+c.answeredQueryCount+'</td>' +
+                '<td>'+riskDisplay+'</td>' +
+                '<td class="'+c.riskClass+'">'+riskLevelDisplay+'</td>' +
+                '<td><button class="drill-country" data-country="'+c.id+'" class="drill-btn">🔍 Sites</button></td>' +
+                '</tr>';
+        }
+        document.getElementById('tableTitle').innerHTML='Country Summary';
+        document.getElementById('tableHeader').innerHTML=headers;
+        document.getElementById('tableBody').innerHTML=htmlStr;
+        
+        var ths = document.querySelectorAll('#tableHeader th[data-sort]');
+        for(var i=0;i<ths.length;i++){
+            ths[i].addEventListener('click', function(){
+                var col = this.getAttribute('data-sort');
+                if (sortState.column === col) {
+                    sortState.order = sortState.order === 'desc' ? 'asc' : 'desc';
+                } else {
+                    sortState.column = col;
+                    sortState.order = 'desc';
+                }
+                renderStudyTable();
+                attachCountryDrills();
+            });
+        }
+        attachCountryDrills();
+    }
+    
+    function attachCountryDrills() {
+        var btns = document.querySelectorAll('.drill-country');
+        for(var i=0;i<btns.length;i++){
+            btns[i].addEventListener('click',function(){ 
+                selectedCountryId=this.getAttribute('data-country'); 
+                currentLevel="site"; 
+                renderSiteView(); 
+                updateBreadcrumb(); 
+            });
+        }
+    }
+    
+    function renderSiteView(){
+        var sites=currentDisplayData.sites.filter(function(s){ return s.countryId===selectedCountryId; });
+        var tbody=document.getElementById('tableBody'); 
+        var thead=document.getElementById('tableHeader');
+        
+        if(!sites.length){ 
+            tbody.innerHTML='<tr><td colspan="14">No sites found for this country.</td></tr>'; 
+            return; 
+        }
+        
+        var sortedData = sortData(sites, siteSortState.column, siteSortState.order);
+        
+        var headers = '<tr>' +
+            '<th data-sort="id">Site ID <span class="sort-icon ' + (siteSortState.column==='id' ? 'active' : '') + (siteSortState.column==='id' && siteSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="name">Site Name <span class="sort-icon ' + (siteSortState.column==='name' ? 'active' : '') + (siteSortState.column==='name' && siteSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="enrolledCount">Enrolled <span class="sort-icon ' + (siteSortState.column==='enrolledCount' ? 'active' : '') + (siteSortState.column==='enrolledCount' && siteSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="dataEntryRate">Entry Rate <span class="sort-icon ' + (siteSortState.column==='dataEntryRate' ? 'active' : '') + (siteSortState.column==='dataEntryRate' && siteSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="pageEntered">Data Entry <span class="sort-icon ' + (siteSortState.column==='pageEntered' ? 'active' : '') + (siteSortState.column==='pageEntered' && siteSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="missingCount">Missing <span class="sort-icon ' + (siteSortState.column==='missingCount' ? 'active' : '') + (siteSortState.column==='missingCount' && siteSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="maxDaysDiff">Max Days <span class="sort-icon ' + (siteSortState.column==='maxDaysDiff' ? 'active' : '') + (siteSortState.column==='maxDaysDiff' && siteSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="sdvRate">SDV Rate <span class="sort-icon ' + (siteSortState.column==='sdvRate' ? 'active' : '') + (siteSortState.column==='sdvRate' && siteSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="sdvMaxDays">SDV Max Days <span class="sort-icon ' + (siteSortState.column==='sdvMaxDays' ? 'active' : '') + (siteSortState.column==='sdvMaxDays' && siteSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="queryRate">Query Rate % <span class="sort-icon ' + (siteSortState.column==='queryRate' ? 'active' : '') + (siteSortState.column==='queryRate' && siteSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="openQueryCount">Open Q <span class="sort-icon ' + (siteSortState.column==='openQueryCount' ? 'active' : '') + (siteSortState.column==='openQueryCount' && siteSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="answeredQueryCount">Answered Q <span class="sort-icon ' + (siteSortState.column==='answeredQueryCount' ? 'active' : '') + (siteSortState.column==='answeredQueryCount' && siteSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="riskScore">Risk Score <span class="sort-icon ' + (siteSortState.column==='riskScore' ? 'active' : '') + (siteSortState.column==='riskScore' && siteSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="riskLevel">Risk Level <span class="sort-icon ' + (siteSortState.column==='riskLevel' ? 'active' : '') + (siteSortState.column==='riskLevel' && siteSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th>Action</th>' +
+            '</tr>';
+        
+        var htmlStr='';
+        for(var i=0;i<sortedData.length;i++){
+            var s=sortedData[i];
+            var total=s.pageEntered+s.missingCount; 
+            var rate=total>0?((s.pageEntered/total)*100).toFixed(1):0;
+            var rateClass=rate<=60?'cell-highlight-red':(rate<=80?'cell-highlight-yellow':'cell-highlight-green');
+            var sdvClass=s.sdvRate<=60?'cell-highlight-red':(s.sdvRate<=80?'cell-highlight-yellow':'cell-highlight-green');
+            var daysBadge='<span class="days-badge '+getDaysClass(s.maxDaysDiff)+'">'+s.maxDaysDiff+'d</span>';
+            var sdvMaxBadge='<span class="days-badge '+getDaysClass(s.sdvMaxDays)+'">'+s.sdvMaxDays+'d</span>';
+            var qrClass = getQueryRateColor(s.queryRate);
+            var qrDisplay = s.queryRate.toFixed(2) + '%';
+            var riskDisplay = s.riskScore.toFixed(1);
+            var riskLevelDisplay = s.riskLevel;
+            htmlStr+='<tr>'+
+                '<td>'+s.id+'</td>'+
+                '<td>'+s.name+'</td>'+
+                '<td>'+s.enrolledCount+'</td>'+
+                '<td class="'+rateClass+'">'+rate+'%</td>'+
+                '<td>'+s.pageEntered+'</td>'+
+                '<td style="color:#dc2626;">'+s.missingCount+'</td>'+
+                '<td>'+daysBadge+'</td>'+
+                '<td class="'+sdvClass+'">'+s.sdvRate.toFixed(1)+'%</td>'+
+                '<td>'+sdvMaxBadge+'</td>'+
+                '<td class="'+qrClass+'">'+qrDisplay+'</td>'+
+                '<td style="color:#b91c1c;">'+s.openQueryCount+'</td>'+
+                '<td style="color:#d97706;">'+s.answeredQueryCount+'</td>'+
+                '<td>'+riskDisplay+'</td>'+
+                '<td class="'+s.riskClass+'">'+riskLevelDisplay+'</td>'+
+                '<td><button class="drill-site" data-site="'+s.id+'" class="drill-btn">👤 Subjects</button></td>'+
+                '</tr>';
+        }
+        document.getElementById('tableTitle').innerHTML='Site Summary · ' + selectedCountryId;
+        document.getElementById('tableHeader').innerHTML=headers;
+        document.getElementById('tableBody').innerHTML=htmlStr;
+        
+        var ths = document.querySelectorAll('#tableHeader th[data-sort]');
+        for(var i=0;i<ths.length;i++){
+            ths[i].addEventListener('click', function(){
+                var col = this.getAttribute('data-sort');
+                if (siteSortState.column === col) {
+                    siteSortState.order = siteSortState.order === 'desc' ? 'asc' : 'desc';
+                } else {
+                    siteSortState.column = col;
+                    siteSortState.order = 'desc';
+                }
+                renderSiteView();
+                attachSiteDrills();
+            });
+        }
+        attachSiteDrills();
+    }
+    
+    function attachSiteDrills() {
+        var btns = document.querySelectorAll('.drill-site');
+        for(var i=0;i<btns.length;i++){
+            btns[i].addEventListener('click',function(){ 
+                selectedSiteId=this.getAttribute('data-site'); 
+                currentLevel="subject"; 
+                renderSubjectView(); 
+                updateBreadcrumb(); 
+            });
+        }
+    }
+    
+    function renderSubjectView(){
+        var subjects=currentDisplayData.subjects.filter(function(sub){ return sub.siteId===selectedSiteId; });
+        var tbody=document.getElementById('tableBody'); 
+        var thead=document.getElementById('tableHeader');
+        
+        if(!subjects.length){ 
+            tbody.innerHTML='<tr><td colspan="10">No subjects found for this site.</td></tr>'; 
+            return; 
+        }
+        
+        var sortedData = sortData(subjects, subjectSortState.column, subjectSortState.order);
+        
+        var headers = '<tr>' +
+            '<th data-sort="id">Subject ID <span class="sort-icon ' + (subjectSortState.column==='id' ? 'active' : '') + (subjectSortState.column==='id' && subjectSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="dataEntryRate">Entry Rate <span class="sort-icon ' + (subjectSortState.column==='dataEntryRate' ? 'active' : '') + (subjectSortState.column==='dataEntryRate' && subjectSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="pageEntered">Data Entry <span class="sort-icon ' + (subjectSortState.column==='pageEntered' ? 'active' : '') + (subjectSortState.column==='pageEntered' && subjectSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="missingCount">Missing <span class="sort-icon ' + (subjectSortState.column==='missingCount' ? 'active' : '') + (subjectSortState.column==='missingCount' && subjectSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="maxDaysDiff">Max Days <span class="sort-icon ' + (subjectSortState.column==='maxDaysDiff' ? 'active' : '') + (subjectSortState.column==='maxDaysDiff' && subjectSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="sdvRate">SDV Rate <span class="sort-icon ' + (subjectSortState.column==='sdvRate' ? 'active' : '') + (subjectSortState.column==='sdvRate' && subjectSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="sdvMaxDays">SDV Max Days <span class="sort-icon ' + (subjectSortState.column==='sdvMaxDays' ? 'active' : '') + (subjectSortState.column==='sdvMaxDays' && subjectSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="openQueryCount">Open Q <span class="sort-icon ' + (subjectSortState.column==='openQueryCount' ? 'active' : '') + (subjectSortState.column==='openQueryCount' && subjectSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th data-sort="answeredQueryCount">Answered Q <span class="sort-icon ' + (subjectSortState.column==='answeredQueryCount' ? 'active' : '') + (subjectSortState.column==='answeredQueryCount' && subjectSortState.order==='desc' ? ' desc' : '') + '"><i class="fas fa-sort"></i></span></th>' +
+            '<th>Missing Pages</th>' +
+            '<th>Details</th>' +
+            '</tr>';
+        
+        var htmlStr='';
+        for(var i=0;i<sortedData.length;i++){
+            var sub=sortedData[i];
+            var total=sub.pageEntered+sub.missingCount; 
+            var rate=total>0?((sub.pageEntered/total)*100).toFixed(1):0;
+            var rateClass=rate<=60?'cell-highlight-red':(rate<=80?'cell-highlight-yellow':'cell-highlight-green');
+            var sdvClass=sub.sdvRate<=60?'cell-highlight-red':(sub.sdvRate<=80?'cell-highlight-yellow':'cell-highlight-green');
+            var daysBadge='<span class="days-badge '+getDaysClass(sub.maxDaysDiff)+'">'+sub.maxDaysDiff+'d</span>';
+            var sdvMaxBadge='<span class="days-badge '+getDaysClass(sub.sdvMaxDays)+'">'+sub.sdvMaxDays+'d</span>';
+            var missingSample=(sub.missingPagesList||[]).slice(0,2).join(', ');
+            htmlStr+='<tr><td>'+sub.id+'</td><td class="'+rateClass+'">'+rate+'%</td><td>'+sub.pageEntered+'</td><td style="color:#dc2626;">'+sub.missingCount+'</td><td>'+daysBadge+'</td><td class="'+sdvClass+'">'+sub.sdvRate.toFixed(1)+'%</td><td>'+sdvMaxBadge+'</td><td style="color:#b91c1c;">'+sub.openQueryCount+'</td><td style="color:#d97706;">'+sub.answeredQueryCount+'</td><td>'+missingSample+'</td><td><button class="view-subject" data-id="'+sub.id+'" class="drill-btn">📋 View</button></td></tr>';
+        }
+        document.getElementById('tableTitle').innerHTML='Subject Summary · Site ' + selectedSiteId;
+        document.getElementById('tableHeader').innerHTML=headers;
+        document.getElementById('tableBody').innerHTML=htmlStr;
+        
+        var ths = document.querySelectorAll('#tableHeader th[data-sort]');
+        for(var i=0;i<ths.length;i++){
+            ths[i].addEventListener('click', function(){
+                var col = this.getAttribute('data-sort');
+                if (subjectSortState.column === col) {
+                    subjectSortState.order = subjectSortState.order === 'desc' ? 'asc' : 'desc';
+                } else {
+                    subjectSortState.column = col;
+                    subjectSortState.order = 'desc';
+                }
+                renderSubjectView();
+                attachSubjectDetailBtns();
+            });
+        }
+        attachSubjectDetailBtns();
+    }
+    
+    function attachSubjectDetailBtns() {
+        var btns = document.querySelectorAll('.view-subject');
+        for(var i=0;i<btns.length;i++){
+            btns[i].addEventListener('click',function(){ 
+                var id=this.getAttribute('data-id');
+                var sub=null;
+                for(var j=0;j<currentDisplayData.subjects.length;j++){
+                    if(currentDisplayData.subjects[j].id===id) sub=currentDisplayData.subjects[j];
+                }
+                if(sub) showDetail(sub); 
+            });
+        }
+    }
+    
+    function showDetail(sub){
+        var panel=document.getElementById('detailPanel'), content=document.getElementById('detailContent');
+        var missHtml='<h4>Missing Pages with Days</h4><ul>';
+        for(var i=0;i<(sub.missingPagesList||[]).length;i++){ 
+            var days=(sub.missingDaysList && sub.missingDaysList[i])?sub.missingDaysList[i]:0; 
+            missHtml+='<li><span class="days-badge '+getDaysClass(days)+'">'+sub.missingPagesList[i]+'</span> - '+days+' days</li>'; 
+        }
+        missHtml+='</ul>';
+        var qHtml='<h4>Query Details</h4><ul>';
+        for(var i=0;i<(sub.queryDetails||[]).length;i++){
+            var q=sub.queryDetails[i];
+            qHtml+='<li><span class="'+(q.category==='Open'?'days-high':'days-mid')+'">'+q.category+'</span> ('+(q.days||0)+'d): '+(q.text||'--')+'</li>';
+        }
+        qHtml+='</ul>';
+        content.innerHTML='<h3>Subject: '+sub.id+'</h3><p><strong>Data Entry:</strong> '+sub.pageEntered+' | <strong>Missing:</strong> '+sub.missingCount+'</p><p><strong>Entry Rate:</strong> '+sub.dataEntryRate.toFixed(1)+'% | <strong>SDV Rate:</strong> '+sub.sdvRate.toFixed(1)+'% | <strong>SDV Max Days:</strong> '+sub.sdvMaxDays+'d</p>'+missHtml+qHtml;
+        panel.style.display='block';
+        document.getElementById('closeDetailBtn').onclick=function(){ panel.style.display='none'; };
+    }
+    
+    function updateBreadcrumb(){
+        var nav=document.getElementById('breadcrumbNav');
+        var html = '<span class="bread-item '+(currentLevel==='study'?'active':'')+'" data-level="study">📊 Study</span>';
+        if (currentLevel === 'site' || currentLevel === 'subject') {
+            html += '<span class="bread-separator"> › </span>';
+            html += '<span class="bread-item '+(currentLevel==='site'?'active':'')+'" data-level="country">🌍 ' + (selectedCountryId || 'Country') + '</span>';
+        }
+        if (currentLevel === 'subject') {
+            html += '<span class="bread-separator"> › </span>';
+            html += '<span class="bread-item active" data-level="site">🏥 ' + (selectedSiteId || 'Site') + '</span>';
+        }
+        nav.innerHTML=html;
+        var items = document.querySelectorAll('.bread-item');
+        for(var i=0;i<items.length;i++){
+            items[i].addEventListener('click',function(){ 
+                var lvl=this.getAttribute('data-level'); 
+                if(lvl==='study') { resetView(); } 
+                else if(lvl==='country') {
+                    if (currentLevel === 'site' || currentLevel === 'subject') {
+                        currentLevel = 'site';
+                        renderSiteView();
+                        updateBreadcrumb();
+                    }
+                } else if(lvl==='site') {
+                    if (currentLevel === 'subject') {
+                        currentLevel = 'subject';
+                        renderSubjectView();
+                        updateBreadcrumb();
+                    }
+                }
+            });
+        }
+    }
+    
+    function resetView(){ 
+        currentLevel='study'; 
+        selectedCountryId=null; 
+        selectedSiteId=null; 
+        sortState = { column: 'enrolledCount', order: 'desc' };
+        siteSortState = { column: 'enrolledCount', order: 'desc' };
+        subjectSortState = { column: 'dataEntryRate', order: 'desc' };
+        document.getElementById('detailPanel').style.display='none'; 
+        renderStudyTable(); 
+        updateBreadcrumb(); 
+    }
+    
+    function downloadReport(){ alert("Export ready."); }
+    
+    document.getElementById('pageStatusUpload').addEventListener('change',function(e){ 
+        if(e.target.files.length) {
+            var file = e.target.files[0];
+            readPageStatusExcel(file, function(res){ 
+                masterData.pageStatusRows = res.pageStatusRows;
+                masterData.loglineSDVRows = res.loglineSDVRows;
+                masterData.countrySummary = res.countrySummary;
+                masterData.siteSummary = res.siteSummary;
+                masterData.subjectSummary = res.subjectSummary;
+                document.getElementById('pageStatusFileInfo').innerHTML='✅ ' + file.name + ' (Page: '+res.pageStatusRows.length+', Logline: '+res.loglineSDVRows.length+')';
+                refresh(); 
+            }); 
+        } 
+    });
+    
+    // Missing Page Report 上传 - 使用新格式读取
+    document.getElementById('missingUpload').addEventListener('change',function(e){ 
+        if(e.target.files.length) {
+            var file = e.target.files[0];
+            readMissingPageExcel(file, function(rows){ 
+                masterData.missingPages = rows; 
+                document.getElementById('missingFileInfo').innerHTML='✅ ' + file.name + ' (' + rows.length + ' rows)'; 
+                refresh(); 
+            }); 
+        } 
+    });
+    
+    document.getElementById('queryUpload').addEventListener('change',function(e){ 
+        if(e.target.files.length) {
+            var file = e.target.files[0];
+            readQueryExcel(file, function(res){ 
+                masterData.queries = res.queries || [];
+                masterData.manualField = res.manualField || [];
+                masterData.manualForm = res.manualForm || [];
+                masterData.manualCountry = res.manualCountry || [];
+                masterData.manualSite = res.manualSite || [];
+                var totalRows = masterData.queries.length + masterData.manualField.length + masterData.manualForm.length + masterData.manualCountry.length + masterData.manualSite.length;
+                document.getElementById('queryFileInfo').innerHTML='✅ ' + file.name + ' (Q: '+masterData.queries.length+', F: '+masterData.manualField.length+', Form: '+masterData.manualForm.length+', Country: '+masterData.manualCountry.length+', Site: '+masterData.manualSite.length+')'; 
+                refresh(); 
+            }); 
+        } 
+    });
+    
+    document.getElementById('resetAllDataBtn').addEventListener('click',function(){ 
+        masterData = { missingPages: [], queries: [], manualField: [], manualForm: [], manualCountry: [], manualSite: [], pageStatusRows: [], loglineSDVRows: [], countrySummary: [], siteSummary: [], subjectSummary: [] }; 
+        document.getElementById('pageStatusFileInfo').innerHTML='Not uploaded'; 
+        document.getElementById('missingFileInfo').innerHTML='Not uploaded'; 
+        document.getElementById('queryFileInfo').innerHTML='Not uploaded'; 
+        refresh(); 
+    });
+    document.getElementById('resetViewBtn').addEventListener('click',resetView);
+    document.getElementById('downloadReportBtn').addEventListener('click',downloadReport);
+    refresh();
+</script>
+</body>
+</html>
